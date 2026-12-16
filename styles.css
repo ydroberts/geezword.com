@@ -1022,6 +1022,49 @@ img {
   line-height: 1.6;
 }
 
+/* Follow us: official social accounts, under the brand text on every standard page */
+.footer-follow {
+  margin-top: var(--gz-space-6);
+}
+
+.footer-follow h4 {
+  font-size: var(--gz-text-xs);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  margin-bottom: var(--gz-space-2);
+  color: var(--gz-saffron);
+}
+
+.footer-follow ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gz-space-2);
+  list-style: none;
+  margin-left: calc(-1 * var(--gz-space-3)); /* first icon lines up with the text above */
+}
+
+.footer-follow a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px; /* minimum touch target */
+  height: 44px;
+  border-radius: var(--gz-radius-button);
+  color: rgba(244, 236, 216, 0.75);
+  transition: color var(--gz-duration-default) var(--gz-ease-pen);
+}
+
+.footer-follow a:hover {
+  color: var(--gz-parchment);
+}
+
+.footer-follow svg {
+  width: 20px;
+  height: 20px;
+  fill: currentColor;
+}
+
 .footer-links h4 {
   font-size: var(--gz-text-xs);
   font-weight: 700;

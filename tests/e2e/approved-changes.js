@@ -26,10 +26,14 @@ const WORDING = {
 };
 
 function withoutApproved(file, html) {
-  let out = withoutSearchTags(html);
+  let out = withoutFollow(withoutSearchTags(html));
   for (const [now, before] of WORDING[file] || []) out = out.replace(now, before);
   return out;
 }
+
+// Footer "Follow us" block (approved 2026-12-15); its own test is footer-follow.spec.js.
+const withoutFollow = (html) =>
+  html.replace(/[ \t]*<div class="footer-follow">[\s\S]*?<\/div>\r?\n/, "");
 
 // The old Vercel address goes to the official one, permanently.
 const VERCEL_HOST_REDIRECT = {
@@ -39,4 +43,4 @@ const VERCEL_HOST_REDIRECT = {
   permanent: true,
 };
 
-module.exports = { withoutSearchTags, withoutApproved, WORDING, VERCEL_HOST_REDIRECT };
+module.exports = { withoutSearchTags, withoutFollow, withoutApproved, WORDING, VERCEL_HOST_REDIRECT };

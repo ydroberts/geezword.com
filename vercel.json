@@ -3,6 +3,17 @@
   "trailingSlash": false,
   "redirects": [
     {
+      "source": "/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "geezword-com.vercel.app"
+        }
+      ],
+      "destination": "https://www.geezword.com/:path*",
+      "permanent": true
+    },
+    {
       "source": "/la",
       "destination": "/?utm_source=qr&utm_medium=print&utm_campaign=la-book-signing-2026#community",
       "permanent": false

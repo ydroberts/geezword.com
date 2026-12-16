@@ -7,6 +7,7 @@ const { test, expect } = require("@playwright/test");
 const path = require("path");
 const fs = require("fs");
 const { start } = require("./static-server");
+const { VERCEL_HOST_REDIRECT } = require("./approved-changes");
 
 const REPO_ROOT = path.resolve(__dirname, "..", "..");
 const SITE_PORT = 5284;
@@ -47,12 +48,12 @@ async function scrollSettled(page) {
 
 // ---------------------------------------------------------------------------
 
-test("vercel.json: /la is the only redirect, temporary, with the exact destination", () => {
+test("vercel.json: only /la (temporary, exact destination) and the old Vercel address redirect", () => {
   const cfg = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "vercel.json"), "utf8"));
   expect(cfg.cleanUrls).toBe(true);
   expect(cfg.trailingSlash).toBe(false);
   expect(cfg.rewrites).toBeUndefined();
-  expect(redirectsConfig()).toEqual([{ source: "/la", destination: DESTINATION, permanent: false }]);
+  expect(redirectsConfig()).toEqual([VERCEL_HOST_REDIRECT, { source: "/la", destination: DESTINATION, permanent: false }]);
   const dest = new URL(DESTINATION, "https://www.geezword.com");
   expect(dest.pathname).toBe("/");
   expect(dest.hash).toBe("#community"); // the community section, first after the banner (owner, 2026-11-17)

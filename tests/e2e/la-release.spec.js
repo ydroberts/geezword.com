@@ -8,6 +8,7 @@ const fs = require("fs");
 const path = require("path");
 const { execFileSync } = require("child_process");
 const { start } = require("./static-server");
+const { VERCEL_HOST_REDIRECT } = require("./approved-changes");
 
 const REPO_ROOT = path.resolve(__dirname, "..", "..");
 const SITE_PORT = 5286;
@@ -117,7 +118,11 @@ test("event URLs still work: /start#community, /#explore, /play?game=…, /downl
   // community section instead of the doors (owner-approved 2026-11-17).
   const master = execFileSync("git", ["show", "origin/master:vercel.json"], { cwd: REPO_ROOT, encoding: "utf8" })
     .replace("la-book-signing-2026#explore", "la-book-signing-2026#community");
-  expect(JSON.parse(read("vercel.json"))).toEqual(JSON.parse(master));
+  // The only other redirect is the old Vercel address (PR #16).
+  const others = (cfg) => ({ ...cfg, redirects: cfg.redirects.filter((r) => !r.has) });
+  const now = JSON.parse(read("vercel.json"));
+  expect(now.redirects.filter((r) => r.has)).toEqual([VERCEL_HOST_REDIRECT]);
+  expect(others(now)).toEqual(others(JSON.parse(master)));
 });
 
 test("registration and backend files are untouched", async () => {

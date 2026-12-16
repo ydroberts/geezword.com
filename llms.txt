@@ -1,0 +1,25 @@
+# GeezWord
+
+> GeezWord (www.geezword.com) makes apps, games, books and keyboards for learning to read, write, speak and type Tigrinya, Amharic and Geez (Ge'ez), mainly for diaspora families, students and teachers. Many of the tools are free to use.
+
+## Books
+- [Books](https://www.geezword.com/books): Tigrinya for Beginners (ትግርኛ ንጀመርቲ) by Woldeab Woldemariam and Yemane Russom, and Tigrinya Letter Tracing, a writing workbook by Yemane Russom. Both in print.
+
+## Apps and games
+- [Tigrinya for Beginners app](https://tigrinya-for-beginners.geezword.com): companion app to the book; alphabet lessons with audio and quizzes.
+- [Geez Lissan](https://lissan.geezword.com): language learning for Amharic, Tigrinya, English and Arabic.
+- [Sirate Kidase Tutor](https://kidase.geezword.com): learn the Orthodox Tewahedo Kidase (liturgy) in Geez, with audio.
+- [Geez Alphabet Tracing](https://tracing.geezword.com): practise writing Geez letters by tracing.
+- [GeezWord Games](https://games.geezword.com): arcade, puzzle and marble games for learning the Geez alphabet.
+- [Geez Universe](https://universe.geezword.com): an interactive map of the Geez script — letters, families, sounds and history.
+- [Geez Assessment](https://quest.geezword.com): find out which Geez letters you know and what to learn next.
+- [Geez Car Racing](https://racing.geezword.com): a racing game for learning Geez consonants.
+
+## Typing
+- [Type & Translate](https://www.geezword.com/type): the Geezword Desktop Keyboard for Windows, Geez fonts and text converters.
+
+## More
+- [Start here](https://www.geezword.com/start): find the right tool for your goal.
+- [Premium](https://www.geezword.com/premium)
+- [About](https://www.geezword.com/about)
+- Contact: info@geezword.com

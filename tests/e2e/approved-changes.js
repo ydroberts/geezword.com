@@ -26,7 +26,7 @@ const WORDING = {
 };
 
 function withoutApproved(file, html) {
-  let out = withoutFollow(withoutSearchTags(html)).replace(WELCOME_PRIVACY_ROW, "");
+  let out = withoutLanguageNote(withoutFollow(withoutSearchTags(html))).replace(WELCOME_PRIVACY_ROW, "");
   for (const [now, before] of WORDING[file] || []) out = out.replace(now, before);
   return out;
 }
@@ -59,7 +59,14 @@ const UNSUBSCRIBE_REWRITE = {
   destination: "https://us-central1-geezword-com.cloudfunctions.net/unsubscribe",
 };
 
+// Registration page: emails are in English only for now (approved 2026-12-15).
+// Both versions reduce to the same text, so any other change still shows.
+const withoutLanguageNote = (html) => html
+  .replace('aria-describedby="language-note language-error"', 'aria-describedby="language-error"')
+  .replace(/[ \t]*<p class="form-fine-print" id="language-note"[^>]*>.*<\/p>\r?\n/, "")
+  .replace(/(const langLabel = LANG_LABELS.*\r?\n)[\s\S]*?(?=\s*}\r?\n\s*form\.hidden = true)/, "$1");
+
 module.exports = {
   withoutSearchTags, withoutFollow, withoutApproved, WORDING, VERCEL_HOST_REDIRECT,
-  WELCOME_FILES, withoutWelcome, UNSUBSCRIBE_REWRITE,
+  withoutLanguageNote, WELCOME_FILES, withoutWelcome, UNSUBSCRIBE_REWRITE,
 };

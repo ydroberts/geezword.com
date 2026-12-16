@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Runs the member-sync tests against the local Firebase emulators.
+// Runs the member-sync and welcome-email tests against the local Firebase emulators.
 //
 //   cd functions && npm test
 //
@@ -37,7 +37,7 @@ fs.writeFileSync(
 
 const intercept = path.join(__dirname, "support", "resend-intercept.js").replace(/\\/g, "/");
 // Relative to the repo root, forward slashes, no spaces: safe to embed below.
-const testFile = "functions/test/member-sync.test.js";
+const testFiles = "functions/test/member-sync.test.js functions/test/welcome.test.js";
 const env = {
   ...process.env,
   NODE_OPTIONS: `${process.env.NODE_OPTIONS || ""} --require "${intercept}"`.trim(),
@@ -51,7 +51,7 @@ try {
   // One command string (shell: true is needed for firebase.cmd on Windows).
   const cmd =
     `firebase emulators:exec --project ${PROJECT_ID} --only functions,firestore ` +
-    `"node --test --test-reporter=spec ${testFile}"`;
+    `"node --test --test-concurrency=1 --test-reporter=spec ${testFiles}"`;
   const r = spawnSync(cmd, { cwd: REPO_ROOT, env, stdio: "inherit", shell: true });
   status = r.status === null ? 1 : r.status;
 } finally {

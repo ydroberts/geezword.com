@@ -8,7 +8,7 @@ const fs = require("fs");
 const path = require("path");
 const { execFileSync } = require("child_process");
 const { start } = require("./static-server");
-const { VERCEL_HOST_REDIRECT } = require("./approved-changes");
+const { VERCEL_HOST_REDIRECT, WELCOME_FILES, withoutWelcome, UNSUBSCRIBE_REWRITE } = require("./approved-changes");
 
 const REPO_ROOT = path.resolve(__dirname, "..", "..");
 const SITE_PORT = 5286;
@@ -119,9 +119,11 @@ test("event URLs still work: /start#community, /#explore, /play?game=…, /downl
   const master = execFileSync("git", ["show", "origin/master:vercel.json"], { cwd: REPO_ROOT, encoding: "utf8" })
     .replace("la-book-signing-2026#explore", "la-book-signing-2026#community");
   // The only other redirect is the old Vercel address (PR #16).
-  const others = (cfg) => ({ ...cfg, redirects: cfg.redirects.filter((r) => !r.has) });
+  const others = ({ rewrites, ...cfg }) => ({ ...cfg, redirects: cfg.redirects.filter((r) => !r.has) });
   const now = JSON.parse(read("vercel.json"));
   expect(now.redirects.filter((r) => r.has)).toEqual([VERCEL_HOST_REDIRECT]);
+  // The only rewrite is the unsubscribe page behind the welcome emails.
+  expect(now.rewrites).toEqual([UNSUBSCRIBE_REWRITE]);
   expect(others(now)).toEqual(others(JSON.parse(master)));
 });
 
@@ -133,17 +135,16 @@ test("registration and backend files are untouched", async () => {
   const all = [...changed, ...untracked];
   // Approved 2026-11-13 (Option A): the owner notification may show the
   // campaign, and its emulator tests may cover that. Nothing else in functions/.
-  const ALLOWED = new Set(["functions/index.js", "functions/test/member-sync.test.js"]);
+  const ALLOWED = new Set(["functions/index.js", "functions/test/member-sync.test.js", ...WELCOME_FILES]);
   // vercel.json may differ from master only in the /la landing section (checked above).
   ALLOWED.add("vercel.json");
   for (const f of all) {
     if (ALLOWED.has(f)) continue;
     expect(f, "must not change").not.toMatch(/^(functions\/|firestore\.|firebase\.json|\.firebaserc|start\.css|journey\.js|vercel\.json|\.vercelignore)/);
   }
-  // functions/index.js: only campaign lines (or their comments) may differ.
-  const diff = execFileSync("git", ["diff", "-U0", "origin/master", "--", "functions/index.js"], { cwd: REPO_ROOT, encoding: "utf8" });
-  const edits = diff.split("\n").filter((l) => /^[+-](?![+-])/.test(l)).map((l) => l.slice(1).trim());
-  for (const l of edits) expect(/ampaign/.test(l) || l.startsWith("//"), `unexpected functions/index.js change: ${l}`).toBe(true);
+  // functions/index.js: nothing but the welcome-email block may differ.
+  const master = execFileSync("git", ["show", "origin/master:functions/index.js"], { cwd: REPO_ROOT, encoding: "utf8" });
+  expect(withoutWelcome(read("functions/index.js"))).toBe(withoutWelcome(master));
 });
 
 test("Learn & Play Lissan card: approved wording, links only to the Lissan front page", async ({ page }) => {

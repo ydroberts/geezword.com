@@ -165,6 +165,14 @@ test("submission sends formVersion 3, exactly [\"general\"], and the UTM tags; ?
   );
 });
 
+test("the form says emails are in English only for now; choosing English confirms English", async ({ page }) => {
+  await page.goto(startUrl());
+  await expect(page.locator("#language-note")).toHaveText("Our emails are in English only for now. If you choose Tigrinya or Amharic, your emails will begin when we can send them in that language.");
+  await fillForm(page, { firstName: "Selam", email: uniqueEmail("english"), language: "en" });
+  await page.locator("#join-free-button").click();
+  await expect(page.locator("#success-detail")).toHaveText("We’ll send your Geezword emails in English.", { timeout: 20_000 });
+});
+
 test("confirmation shows the submitted email and chosen language, and no topics", async ({ page }) => {
   const email = uniqueEmail("confirm");
   await page.goto(startUrl());
@@ -177,7 +185,7 @@ test("confirmation shows the submitted email and chosen language, and no topics"
   await expect(success).toContainText("You’re on the list. We’ll keep you informed about new learning resources, books, apps and important Geezword announcements.");
   await expect(success).toContainText(`Registered email: ${email}`);
   await expect(page.locator("#success-email")).toHaveText(email);
-  await expect(success).toContainText("We’ll send your Geezword emails in Amharic.");
+  await expect(page.locator("#success-detail")).toHaveText("Our emails are in English only for now. We’ve saved your choice, and your emails will begin when we can send them in Amharic.");
   await expect(success).not.toContainText("Your topics");
   await expect(success).not.toContainText("topic");
   await expect(page.locator("#community-form")).toBeHidden();

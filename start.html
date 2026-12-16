@@ -474,8 +474,9 @@
             </label>
           </div>
 
-          <fieldset class="form-language" id="language-fieldset" aria-describedby="language-error">
+          <fieldset class="form-language" id="language-fieldset" aria-describedby="language-note language-error">
             <legend class="form-label">Which language would you prefer for Geezword emails? <span class="field-req">(required)</span></legend>
+            <p class="form-fine-print" id="language-note" style="text-align:left;opacity:1">Our emails are in English only for now. If you choose Tigrinya or Amharic, your emails will begin when we can send them in that language.</p>
             <div class="lang-grid">
 
               <label class="lang-radio">
@@ -767,8 +768,10 @@
       if (emailOut) emailOut.textContent = payload.email;
       if (detailOut) {
         const langLabel = LANG_LABELS[payload.preferredEmailLanguage] || "your chosen language";
-        detailOut.textContent =
-          "We’ll send your Geezword emails in " + langLabel + ".";
+        // Emails exist in English only for now; other choices are saved and held.
+        detailOut.textContent = payload.preferredEmailLanguage === "en"
+          ? "We’ll send your Geezword emails in English."
+          : "Our emails are in English only for now. We’ve saved your choice, and your emails will begin when we can send them in " + langLabel + ".";
       }
       form.hidden = true;
       const kicker = document.querySelector(".form-kicker"); // "Join in less than 30 seconds."

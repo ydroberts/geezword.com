@@ -7,7 +7,7 @@ const { test, expect } = require("@playwright/test");
 const path = require("path");
 const fs = require("fs");
 const { start } = require("./static-server");
-const { VERCEL_HOST_REDIRECT } = require("./approved-changes");
+const { VERCEL_HOST_REDIRECT, UNSUBSCRIBE_REWRITE } = require("./approved-changes");
 
 const REPO_ROOT = path.resolve(__dirname, "..", "..");
 const SITE_PORT = 5284;
@@ -52,7 +52,7 @@ test("vercel.json: only /la (temporary, exact destination) and the old Vercel ad
   const cfg = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "vercel.json"), "utf8"));
   expect(cfg.cleanUrls).toBe(true);
   expect(cfg.trailingSlash).toBe(false);
-  expect(cfg.rewrites).toBeUndefined();
+  expect(cfg.rewrites).toEqual([UNSUBSCRIBE_REWRITE]);
   expect(redirectsConfig()).toEqual([VERCEL_HOST_REDIRECT, { source: "/la", destination: DESTINATION, permanent: false }]);
   const dest = new URL(DESTINATION, "https://www.geezword.com");
   expect(dest.pathname).toBe("/");

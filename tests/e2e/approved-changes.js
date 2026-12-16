@@ -1,0 +1,42 @@
+// Changes to existing pages that the owner approved with PR #16 (search and link
+// previews, author credit). The "nothing else changed" tests remove exactly these
+// from both sides before they compare, so any other change still fails.
+"use strict";
+
+// <head> only: canonical, Open Graph / Twitter tags and structured data.
+function withoutSearchTags(html) {
+  const at = html.indexOf("</head>");
+  const head = html.slice(0, at)
+    .replace(/[ \t]*<script type="application\/ld\+json">[\s\S]*?<\/script>\r?\n/g, "")
+    .replace(/[ \t]*<!-- Search & link previews -->\r?\n/g, "")
+    .replace(/[ \t]*<link rel="canonical" [^>]*>\r?\n/g, "")
+    .replace(/[ \t]*<meta (?:property="og:|name="twitter:)[^>]*>\r?\n/g, "");
+  return head + html.slice(at);
+}
+
+// Visible wording: [new, old], per page.
+const WORDING = {
+  "books.html": [
+    ["By Woldeab Woldemariam &amp; Yemane Russom", "By Yemane Russom"],
+    ["&#4938;&#4848;&#4621; &#4925;&#4629;&#4936;&#4725;", "&#4941;&#4852;&#4621; &#4909;&#4613;&#4936;&#4725;"],
+  ],
+  "learn.html": [
+    ["the book by Woldeab Woldemariam &amp; Yemane Russom.", "the book by Woldeab Woldemariam."],
+  ],
+};
+
+function withoutApproved(file, html) {
+  let out = withoutSearchTags(html);
+  for (const [now, before] of WORDING[file] || []) out = out.replace(now, before);
+  return out;
+}
+
+// The old Vercel address goes to the official one, permanently.
+const VERCEL_HOST_REDIRECT = {
+  source: "/:path*",
+  has: [{ type: "host", value: "geezword-com.vercel.app" }],
+  destination: "https://www.geezword.com/:path*",
+  permanent: true,
+};
+
+module.exports = { withoutSearchTags, withoutApproved, WORDING, VERCEL_HOST_REDIRECT };

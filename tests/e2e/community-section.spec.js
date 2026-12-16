@@ -5,8 +5,10 @@
 
 const { test, expect } = require("@playwright/test");
 const path = require("path");
+const fs = require("fs");
 const { execFileSync } = require("child_process");
 const { start } = require("./static-server");
+const { withoutSearchTags } = require("./approved-changes");
 
 const REPO_ROOT = path.resolve(__dirname, "..", "..");
 const SITE_PORT = 5289;
@@ -31,9 +33,13 @@ function contrast(fg, bg) {
 }
 
 test("registration form, campaign script and backend are byte-identical to master", () => {
-  const files = ["start.html", "start.css", "journey.js", "firestore.rules", "firebase.json", "functions/index.js", "functions/package.json"];
+  const files = ["start.css", "journey.js", "firestore.rules", "firebase.json", "functions/index.js", "functions/package.json"];
   const diff = execFileSync("git", ["diff", "--stat", "origin/master", "--", ...files], { cwd: REPO_ROOT, encoding: "utf8" });
   expect(diff).toBe("");
+  // start.html: the same apart from the search and link-preview tags in <head>.
+  const now = fs.readFileSync(path.join(REPO_ROOT, "start.html"), "utf8").replace(/\r/g, "");
+  const before = execFileSync("git", ["show", "origin/master:start.html"], { cwd: REPO_ROOT, encoding: "utf8" }).replace(/\r/g, "");
+  expect(withoutSearchTags(now)).toBe(withoutSearchTags(before));
 });
 
 test("community section: readable contrast, heading order, one main Join button", async ({ page }) => {

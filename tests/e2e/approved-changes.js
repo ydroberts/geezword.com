@@ -26,7 +26,7 @@ const WORDING = {
 };
 
 function withoutApproved(file, html) {
-  let out = withoutFollow(withoutSearchTags(html));
+  let out = withoutFollow(withoutSearchTags(html)).replace(WELCOME_PRIVACY_ROW, "");
   for (const [now, before] of WORDING[file] || []) out = out.replace(now, before);
   return out;
 }
@@ -43,4 +43,23 @@ const VERCEL_HOST_REDIRECT = {
   permanent: true,
 };
 
-module.exports = { withoutSearchTags, withoutFollow, withoutApproved, WORDING, VERCEL_HOST_REDIRECT };
+// Welcome emails (phase approved 2026-12-15): new backend files, one block in
+// functions/index.js, the /unsubscribe address and one privacy-policy row.
+const WELCOME_PRIVACY_ROW = /[ \t]*<tr><td>Which welcome emails we have sent you, and when<\/td>.*<\/tr>\r?\n/;
+const WELCOME_FILES = [
+  "functions/welcome.js", "functions/templates/welcome-en.js",
+  "functions/test/welcome.test.js", "functions/test/run-emulator-tests.js",
+];
+const withoutWelcome = (indexJs) => indexJs.replace(/\r/g, "")
+  .replace('const { onSchedule } = require("firebase-functions/v2/scheduler");\n', "")
+  .replace('const { sendDueWelcome, sweepWelcome, handleUnsubscribe } = require("./welcome");\n', "")
+  .replace(/\/\*\*\n \* Welcome email series[\s\S]*?(?=\/\/ --- helpers ---)/, "");
+const UNSUBSCRIBE_REWRITE = {
+  source: "/unsubscribe",
+  destination: "https://us-central1-geezword-com.cloudfunctions.net/unsubscribe",
+};
+
+module.exports = {
+  withoutSearchTags, withoutFollow, withoutApproved, WORDING, VERCEL_HOST_REDIRECT,
+  WELCOME_FILES, withoutWelcome, UNSUBSCRIBE_REWRITE,
+};

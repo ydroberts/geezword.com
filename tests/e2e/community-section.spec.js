@@ -33,7 +33,7 @@ function contrast(fg, bg) {
 }
 
 test("registration form, campaign script and backend are byte-identical to master", () => {
-  const files = ["start.css", "journey.js", "firestore.rules", "firebase.json", "functions/index.js", "functions/package.json"];
+  const files = ["start.css", "journey.js", "firestore.rules", "firebase.json", "functions/package.json"];
   const diff = execFileSync("git", ["diff", "--stat", "origin/master", "--", ...files], { cwd: REPO_ROOT, encoding: "utf8" });
   expect(diff).toBe("");
   // start.html: the same apart from the search and link-preview tags in <head>

@@ -34,6 +34,7 @@
 
 const { onDocumentCreated, onDocumentWritten } = require("firebase-functions/v2/firestore");
 const { onRequest, onCall, HttpsError } = require("firebase-functions/v2/https");
+const { onSchedule } = require("firebase-functions/v2/scheduler");
 const { defineSecret } = require("firebase-functions/params");
 const { logger } = require("firebase-functions");
 const { Resend } = require("resend");
@@ -44,6 +45,7 @@ const admin = require("firebase-admin");
 // admin.firestore and drops its static members such as FieldValue).
 const { FieldValue } = require("firebase-admin/firestore");
 const crypto = require("crypto");
+const { sendDueWelcome, sweepWelcome, handleUnsubscribe } = require("./welcome");
 
 // Admin SDK — bypasses security rules. Used to (a) check new-vs-update on
 // signup, and (b) maintain the canonical members/{emailHash} table.
@@ -772,6 +774,51 @@ exports.adminListMembers = onCall(
       throw new HttpsError("internal", "Something went wrong.");
     }
   }
+);
+
+/**
+ * Welcome email series (see welcome.js for the switches and the rules). These
+ * send nothing until the config/email document allows it.
+ *
+ * sendWelcomeOnJoin   first email, as soon as a new member has synced to Resend
+ * sendWelcomeFollowUps  hourly: the later emails, and retries
+ * unsubscribe         the page behind every Unsubscribe link
+ */
+exports.sendWelcomeOnJoin = onDocumentWritten(
+  {
+    document: "members/{memberId}",
+    region: "us-central1",
+    secrets: [RESEND_API_KEY],
+    memory: "256MiB",
+    timeoutSeconds: 30,
+  },
+  async (event) => {
+    const after = event.data && event.data.after;
+    if (!after || !after.exists) return;
+    const m = after.data() || {};
+    // Cheap exit for the many member writes that aren't a new, synced member.
+    if (m.welcome || !m.resendContactId || m.status !== "subscribed") return;
+    await sendDueWelcome({ db: admin.firestore(), ref: after.ref, apiKey: RESEND_API_KEY.value() });
+  }
+);
+
+exports.sendWelcomeFollowUps = onSchedule(
+  {
+    schedule: "every 60 minutes",
+    region: "us-central1",
+    secrets: [RESEND_API_KEY],
+    memory: "256MiB",
+    timeoutSeconds: 540,
+    maxInstances: 1,
+  },
+  async () => {
+    await sweepWelcome({ db: admin.firestore(), apiKey: RESEND_API_KEY.value() });
+  }
+);
+
+exports.unsubscribe = onRequest(
+  { region: "us-central1", memory: "256MiB", timeoutSeconds: 30, maxInstances: 5 },
+  (req, res) => handleUnsubscribe(admin.firestore(), req, res)
 );
 
 // --- helpers ---

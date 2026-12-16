@@ -18,5 +18,11 @@
       "destination": "/?utm_source=qr&utm_medium=print&utm_campaign=la-book-signing-2026#community",
       "permanent": false
     }
+  ],
+  "rewrites": [
+    {
+      "source": "/unsubscribe",
+      "destination": "https://us-central1-geezword-com.cloudfunctions.net/unsubscribe"
+    }
   ]
 }

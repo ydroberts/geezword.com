@@ -17,14 +17,13 @@ const SHOWN = "713-874-4653";
 const RECIPIENT = "geezword";
 const BOOKS = [["Tigrinya for Beginners", "$35"], ["Tigrinya Letter Tracing", "$30"], ["Both books", "$65"]];
 const STEPS = [
-  "Choose the books you want to purchase.",
-  "Open Zelle in your bank's mobile app.",
-  "Use the phone number shown above.",
-  "Enter the total payment amount.",
-  "Verify the recipient's name before sending.",
-  "Show the payment confirmation to the book-table attendant.",
+  ["Choose your books.", "መጻሕፍትኹም ምረጹ።"],
+  ["Open Zelle in your bank app.", "ኣብ ናይ ባንክኹም ኣፕ Zelle ክፈቱ።"],
+  ["Send to the number above.", "ናብቲ ኣብ ላዕሊ ዘሎ ቁጽሪ ስደዱ።"],
+  ["Enter the total amount.", "ጠቕላላ መጠን ገንዘብ ኣእትዉ።"],
+  ["Check that the name reads geezword.", "እቲ ስም geezword ምዃኑ ኣረጋግጹ።"],
+  ["In the memo, write your full name.", "ኣብ memo ምሉእ ስምኩም ጽሓፉ።"],
 ];
-const NOTICE = "Please wait while the seller verifies receipt of your payment before collecting your books.";
 const PHONES = [[320, 568], [375, 667], [390, 844], [430, 932]];
 const EXTERNAL = /googlesyndication|doubleclick|googletagmanager|google-analytics|firestore\.googleapis\.com|list-manage/;
 
@@ -73,7 +72,8 @@ test("/pay is not linked from the site menu or any other page", async () => {
 
 test("shows the verified Zelle details, books, prices, steps and notice", async ({ page }) => {
   await page.goto(`${BASE}/pay`);
-  await expect(page.locator("h1")).toHaveText("Geezword Books — Pay with Zelle");
+  expect((await page.locator("h1").evaluate((h) => h.firstChild.textContent)).trim()).toBe("Geezword Books — Pay with Zelle");
+  await expect(page.locator("h1 .pay-ti")).toHaveText("መጻሕፍቲ ጌዝዎርድ — ብZelle ክፈሉ");
   await expect(page.locator("#zelle-number")).toHaveText(SHOWN);
   await expect(page.locator("#zelle-recipient")).toHaveText(RECIPIENT);
   expect(await page.locator("#copy-zelle").getAttribute("data-copy")).toBe(DIGITS);
@@ -83,10 +83,20 @@ test("shows the verified Zelle details, books, prices, steps and notice", async 
     li.querySelector(".pay-book").firstChild.textContent.trim(), li.querySelector(".pay-price").textContent.trim()]));
   expect(rows).toEqual(BOOKS);
 
-  const steps = await page.locator(".pay-steps li").allTextContents();
-  expect(steps).toHaveLength(6);
-  steps.forEach((s, i) => expect(s.startsWith(STEPS[i]), s).toBe(true));
-  await expect(page.locator(".pay-notice")).toContainText(NOTICE);
+  // Each step: the English line, then the same step in Tigrinya.
+  const steps = await page.locator(".pay-steps li").evaluateAll((lis) => lis.map((li) => {
+    const ti = li.querySelector('.pay-ti[lang="ti"]');
+    return [li.textContent.replace(ti.textContent, "").trim(), ti.textContent.trim()];
+  }));
+  expect(steps).toEqual(STEPS);
+  // Remote buyers: nothing about showing a confirmation at the book table or waiting to collect books.
+  await expect(page.locator("main")).not.toContainText(/attendant|book table|book-table|collecting|wait/i);
+  await expect(page.locator(".pay-thanks")).toContainText("Thank you for supporting our language!");
+  await expect(page.locator(".pay-thanks .pay-ti")).toHaveText("ቋንቋና ስለ ዝደገፍኩም የቐንየልና!");
+  // Every heading, book and step has its Tigrinya line, at 18px or more, with no letter-spacing.
+  const ti = await page.locator('.pay-ti[lang="ti"]').evaluateAll((els) => els.map((e) => [parseFloat(getComputedStyle(e).fontSize), getComputedStyle(e).letterSpacing]));
+  expect(ti).toHaveLength(1 + 3 + 3 + 6 + 1);
+  ti.forEach(([size, ls]) => { expect(size).toBeGreaterThanOrEqual(18); expect(ls).toBe("normal"); });
   await expect(page.locator(".pay-notice")).toContainText("does not process or confirm payments");
 });
 
@@ -202,7 +212,7 @@ test("accessibility: headings, names, contrast, focus ring, 200% text", async ({
 
   const pairs = await page.evaluate(() => {
     const bgOf = (el) => { for (let e = el; e; e = e.parentElement) { const c = getComputedStyle(e).backgroundColor; if (!/rgba\(0, 0, 0, 0\)|transparent/.test(c)) return c; } return "rgb(255, 255, 255)"; };
-    const sel = ["h1", "#zelle-heading", ".pay-label", "#zelle-number", ".pay-recipient", "#copy-zelle", ".pay-book", ".pay-book small", ".pay-price", ".pay-steps li", ".pay-notice p", ".pay-safety", ".pay-footer p", ".pay-footer a", ".pay-header .nav-logo"];
+    const sel = ["h1", "#zelle-heading", ".pay-label", "#zelle-number", ".pay-recipient", "#copy-zelle", ".pay-book", ".pay-book small", ".pay-price", ".pay-steps li", ".pay-notice p", ".pay-safety", ".pay-thanks p", ".pay-thanks .pay-ti", ".pay-steps .pay-ti", ".pay-book .pay-ti", ".pay-footer p", ".pay-footer a", ".pay-header .nav-logo"];
     document.querySelector("#copy-status").textContent = "x";
     sel.push("#copy-status");
     return sel.map((s) => { const e = document.querySelector(s); return [s, getComputedStyle(e).color, bgOf(e)]; });

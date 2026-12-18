@@ -1,0 +1,53 @@
+rules_version = '2';
+
+// Security rules for Geezword file storage (testimonial photos and videos).
+//
+// Deploy:  firebase deploy --only storage
+// These rules read the upload passes in Firestore, so on first deploy Firebase
+// asks to let Storage read Firestore. Accept it, or uploads will be refused.
+//
+// Visitors can never read, change or delete each other's files. A new file is
+// accepted only:
+//   - at testimonial-uploads/{pass}/{photo|video},
+//   - when {pass} is an unused, unexpired upload pass issued by the
+//     submitTestimonial Cloud Function for that kind of file,
+//   - with the content type the visitor declared when submitting, and
+//   - within the size limit (photo 8 MB, video 150 MB).
+// The completeTestimonialUpload function then checks the file's first bytes
+// and deletes anything that is not really a photo or video.
+
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function ticket(token) {
+      return firestore.get(/databases/(default)/documents/testimonialUploadTickets/$(token)).data;
+    }
+
+    match /testimonial-uploads/{token}/{kind} {
+      allow create: if kind in ['photo', 'video']
+        && resource == null // never replace a file already sent
+        && firestore.exists(/databases/(default)/documents/testimonialUploadTickets/$(token))
+        && ticket(token).kind == kind
+        && ticket(token).used == false
+        && ticket(token).expiresAt > request.time
+        && request.resource.contentType == ticket(token).contentType
+        && request.resource.size > 0
+        && request.resource.size <= ticket(token).maxBytes;
+      // Administrators (custom claim admin: true) review uploads before approving.
+      allow read: if request.auth != null && request.auth.token.admin == true;
+      allow update, delete: if false;
+    }
+
+    // Copied here by the adminReviewTestimonial function at approval, and only
+    // when the person allowed their photo or video to be shown.
+    match /public-testimonials/{id}/{file} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    // Everything else: no access.
+    match /{path=**} {
+      allow read, write: if false;
+    }
+  }
+}

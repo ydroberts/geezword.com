@@ -8,7 +8,7 @@ const fs = require("fs");
 const path = require("path");
 const { execFileSync } = require("child_process");
 const { start } = require("./static-server");
-const { VERCEL_HOST_REDIRECT, WELCOME_FILES, withoutWelcome, UNSUBSCRIBE_REWRITE } = require("./approved-changes");
+const { VERCEL_HOST_REDIRECT, WELCOME_FILES, withoutWelcome, UNSUBSCRIBE_REWRITE, TESTIMONIAL_FILES, withoutTestimonialsBackend } = require("./approved-changes");
 
 const REPO_ROOT = path.resolve(__dirname, "..", "..");
 const SITE_PORT = 5286;
@@ -138,13 +138,22 @@ test("registration and backend files are untouched", async () => {
   const ALLOWED = new Set(["functions/index.js", "functions/test/member-sync.test.js", ...WELCOME_FILES]);
   // vercel.json may differ from master only in the /la landing section (checked above).
   ALLOWED.add("vercel.json");
+  // Testimonials (approved 2026-12-17): new files, plus additions to the rules and config checked below.
+  for (const f of [...TESTIMONIAL_FILES, ...Object.keys(withoutTestimonialsBackend)]) ALLOWED.add(f);
+  for (const f of Object.keys(withoutTestimonialsBackend)) {
+    if (f === "functions/index.js" || f === "functions/test/run-emulator-tests.js") continue;
+    const strip = withoutTestimonialsBackend[f];
+    const before = execFileSync("git", ["show", `origin/master:${f}`], { cwd: REPO_ROOT, encoding: "utf8" });
+    expect(strip(read(f)), `${f}: only the testimonials additions`).toBe(strip(before));
+  }
   for (const f of all) {
     if (ALLOWED.has(f)) continue;
     expect(f, "must not change").not.toMatch(/^(functions\/|firestore\.|firebase\.json|\.firebaserc|start\.css|journey\.js|vercel\.json|\.vercelignore)/);
   }
   // functions/index.js: nothing but the welcome-email block may differ.
   const master = execFileSync("git", ["show", "origin/master:functions/index.js"], { cwd: REPO_ROOT, encoding: "utf8" });
-  expect(withoutWelcome(read("functions/index.js"))).toBe(withoutWelcome(master));
+  const strip = (js) => withoutWelcome(withoutTestimonialsBackend["functions/index.js"](js));
+  expect(strip(read("functions/index.js"))).toBe(strip(master));
 });
 
 test("Learn & Play Lissan card: approved wording, links only to the Lissan front page", async ({ page }) => {

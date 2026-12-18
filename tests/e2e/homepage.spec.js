@@ -6,6 +6,7 @@ const { test, expect } = require("@playwright/test");
 const path = require("path");
 const { execFileSync } = require("child_process");
 const { start } = require("./static-server");
+const { isTestimonialRead } = require("./approved-changes");
 
 const REPO_ROOT = path.resolve(__dirname, "..", "..");
 const SITE_PORT = 5283;
@@ -325,6 +326,8 @@ test("reduced motion is respected and there are no console errors or broken imag
   const errors = [];
   page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
   page.on("pageerror", (e) => errors.push(String(e)));
+  // The approved-testimonials read: answered locally with "none yet", never sent to production.
+  await page.route(/firestore\.googleapis\.com/, (r) => isTestimonialRead(r.request()) ? r.fulfill({ json: [] }) : r.abort());
   await page.emulateMedia({ reducedMotion: "reduce" });
   await openHome(page);
   await page.waitForLoadState("networkidle");

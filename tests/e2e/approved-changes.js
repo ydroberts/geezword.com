@@ -26,7 +26,7 @@ const WORDING = {
 };
 
 function withoutApproved(file, html) {
-  let out = withoutLanguageNote(withoutFollow(withoutSearchTags(html))).replace(WELCOME_PRIVACY_ROW, "");
+  let out = withoutTestimonials(withoutLanguageNote(withoutFollow(withoutSearchTags(html)))).replace(WELCOME_PRIVACY_ROW, "");
   for (const [now, before] of WORDING[file] || []) out = out.replace(now, before);
   return out;
 }
@@ -66,7 +66,34 @@ const withoutLanguageNote = (html) => html
   .replace(/[ \t]*<p class="form-fine-print" id="language-note"[^>]*>.*<\/p>\r?\n/, "")
   .replace(/(const langLabel = LANG_LABELS.*\r?\n)[\s\S]*?(?=\s*}\r?\n\s*form\.hidden = true)/, "$1");
 
+// Testimonials system (phase approved 2026-12-17): new files, a hidden
+// "In their own words" section and its script on the homepage and product pages,
+// a "Share your story" footer link, a Firestore read rule, Storage rules and a
+// block at the end of functions/index.js. Its own tests: testimonials.spec.js
+// and functions/test/testimonials.test.js.
+const TESTIMONIAL_FILES = [
+  "testimonials.html", "testimonial-form.js", "testimonials-display.js", "admin/testimonials.html",
+  "storage.rules", "functions/testimonials.js", "functions/test/testimonials.test.js",
+  "tests/e2e/testimonials.spec.js", "sitemap.xml", "styles.css", "privacy.html",
+];
+const withoutTestimonials = (html) => html.replace(/\r/g, "")
+  .replace(/[ \t]*<li><a href="testimonials\.html">Share your story<\/a><\/li>\n/g, "")
+  .replace(/[ \t]*<!-- Testimonials: stays hidden[\s\S]*?<\/section>\n\n/, "")
+  .replace(/\n[ \t]*<script src="testimonials-display\.js" defer><\/script>/, "");
+const withoutTestimonialsBackend = {
+  "functions/index.js": (js) => js.replace(/\r/g, "").replace(/\n\/\*\*\n \* Testimonials \(see testimonials\.js\)[\s\S]*$/, "").trimEnd() + "\n",
+  "firestore.rules": (t) => t.replace(/\r/g, "").replace(/    \/\/ Approved testimonials, as the website shows them\.[\s\S]*?\n    }\n\n/, ""),
+  "firebase.json": (t) => { const j = JSON.parse(t); delete j.storage; return JSON.stringify(j); },
+  ".vercelignore": (t) => t.replace(/\r/g, "").replace("/storage.rules\n", ""),
+  "functions/test/run-emulator-tests.js": (t) => t,
+};
+// The website's read of approved testimonials (public, read-only).
+const isTestimonialRead = (request) =>
+  /firestore\.googleapis\.com\/v1\/projects\/geezword-com\/databases\/\(default\)\/documents:runQuery/.test(request.url())
+  && /"publicTestimonials"/.test(request.postData() || "");
+
 module.exports = {
+  TESTIMONIAL_FILES, withoutTestimonials, withoutTestimonialsBackend, isTestimonialRead,
   withoutSearchTags, withoutFollow, withoutApproved, WORDING, VERCEL_HOST_REDIRECT,
   withoutLanguageNote, WELCOME_FILES, withoutWelcome, UNSUBSCRIBE_REWRITE,
 };

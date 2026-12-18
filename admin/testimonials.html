@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Geezword Testimonials — Admin</title>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+Ethiopic:wght@400..700&display=swap" rel="stylesheet">
+  <style>
+    :root{
+      --ink:#1A1614; --ink-soft:#3D332E; --parch:#F4ECD8; --parch-deep:#E8DCC0;
+      --indigo:#1F2A5C; --saffron:#D4A027; --saffron-deep:#A87918;
+      --white:#fff; --line:rgba(15,24,56,.12); --ok:#1E7A46; --err:#B3261E;
+      --sans:"Segoe UI",Inter,system-ui,sans-serif;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--parch);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.5}
+    header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+      padding:14px 20px;background:var(--indigo);color:#F0D88A;border-bottom:3px solid var(--saffron)}
+    header h1{font-size:17px;margin:0;font-weight:700}
+    .wrap{max-width:960px;margin:0 auto;padding:20px}
+    .card{background:var(--white);border:1px solid var(--line);border-radius:12px;padding:20px;margin-bottom:16px}
+    button{font-family:inherit;font-size:14px;cursor:pointer;border-radius:8px;border:1px solid var(--line);background:var(--white);color:var(--ink);padding:8px 14px;min-height:40px}
+    button.primary{background:var(--saffron);border-color:var(--saffron-deep);font-weight:700}
+    button.danger{color:var(--err);border-color:var(--err)}
+    button:disabled{opacity:.5;cursor:not-allowed}
+    .muted{color:var(--ink-soft)}
+    .center{text-align:center;padding:30px}
+    .hidden{display:none}
+    .tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+    .tabs button[aria-pressed="true"]{background:var(--indigo);color:#fff}
+    .meta{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--ink-soft);margin:6px 0 10px}
+    .quote{white-space:pre-line;background:#faf6ec;border-left:4px solid var(--saffron);padding:10px 14px;border-radius:6px;font-size:16px;overflow-wrap:break-word}
+    .quote.geez{font-family:"Noto Serif Ethiopic",serif;font-size:18px;line-height:1.8}
+    .perm{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+    .pill{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:700}
+    .yes{background:#e5f3ea;color:var(--ok)} .no{background:#fbe6e4;color:var(--err)}
+    .contact{font-size:13px;background:#eef0f7;padding:8px 12px;border-radius:6px}
+    .media{display:flex;gap:12px;flex-wrap:wrap;margin:10px 0}
+    .media img{width:120px;height:120px;object-fit:cover;border-radius:8px}
+    .media video{max-width:100%;width:360px;border-radius:8px;background:#000}
+    .place{display:flex;flex-wrap:wrap;gap:6px 14px;margin:10px 0;font-size:14px}
+    .place label{display:flex;gap:6px;align-items:center}
+    .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+    .msg{font-size:13px;margin-top:8px}
+    .msg.err{color:var(--err)} .msg.ok{color:var(--ok)}
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Geezword Testimonials — Admin</h1>
+    <div>
+      <span id="who" style="color:#dfe3f3;font-size:13px;margin-right:10px"></span>
+      <button id="signout" class="hidden">Sign out</button>
+    </div>
+  </header>
+
+  <div class="wrap">
+    <div id="state-init" class="card center muted">Loading…</div>
+    <div id="state-signedout" class="card center hidden">
+      <p>Administrator access only. Please sign in.</p>
+      <button id="signin" class="primary">Sign in with Google</button>
+    </div>
+    <div id="state-denied" class="card center hidden">
+      <p><strong>You don't have access to this page.</strong></p>
+    </div>
+    <div id="state-error" class="card center hidden">
+      <p><strong>Something went wrong.</strong></p>
+      <button id="retry" class="primary">Try again</button>
+    </div>
+
+    <div id="state-authorized" class="hidden">
+      <div class="tabs" role="group" aria-label="Show testimonials">
+        <button data-status="pending" aria-pressed="true">Waiting for review</button>
+        <button data-status="approved" aria-pressed="false">Published</button>
+        <button data-status="unpublished" aria-pressed="false">Unpublished</button>
+        <button data-status="rejected" aria-pressed="false">Rejected</button>
+      </div>
+      <div id="list"></div>
+      <div id="empty" class="card center muted hidden">Nothing here.</div>
+      <p class="muted" style="font-size:13px">Approving publishes only what the person allowed: their name, photo and video each need their own permission. Contact details are never published. “Delete everything” is for removal requests and cannot be undone.</p>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-app.js";
+    import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged }
+      from "https://www.gstatic.com/firebasejs/10.13.2/firebase-auth.js";
+    import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-functions.js";
+    import { getStorage, ref as sref, getBlob } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-storage.js";
+
+    const app = initializeApp({
+      apiKey: "AIzaSyAQ0ZXnenNaDN_YhvHyU3bX8P6tlH5L2ps",
+      authDomain: "geezword-com.firebaseapp.com",
+      projectId: "geezword-com",
+      storageBucket: "geezword-com.firebasestorage.app",
+      messagingSenderId: "453691657979",
+      appId: "1:453691657979:web:c71e971c05da4e42e06a5e"
+    });
+    const auth = getAuth(app);
+    const functions = getFunctions(app, "us-central1");
+    const storage = getStorage(app);
+    const listFn = httpsCallable(functions, "adminListTestimonials");
+    const reviewFn = httpsCallable(functions, "adminReviewTestimonial");
+
+    const PAGES = { home: "Home page", books: "Books", learn: "Learn & Play", play: "Play", type: "Type & Translate" };
+    const LANG = { en: "English", ti: "Tigrinya", am: "Amharic" };
+    const $ = (id) => document.getElementById(id);
+    const states = ["init", "signedout", "denied", "error", "authorized"];
+    const show = (n) => states.forEach((s) => $("state-" + s).classList.toggle("hidden", s !== n));
+    const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+    let status = "pending";
+    let objectUrls = [];
+
+    function pill(label, on) { return el("span", "pill " + (on ? "yes" : "no"), (on ? "✓ " : "✗ ") + label); }
+
+    async function preview(container, media, kind) {
+      if (!media) return;
+      try {
+        const blob = await getBlob(sref(storage, media.path));
+        const url = URL.createObjectURL(blob); objectUrls.push(url);
+        const node = kind === "photo" ? el("img") : el("video");
+        if (kind === "photo") node.alt = "Submitted photo"; else { node.controls = true; node.preload = "metadata"; }
+        node.src = url; container.appendChild(node);
+      } catch (e) { container.appendChild(el("span", "muted", `(${kind} could not be loaded)`)); }
+    }
+
+    function render(items) {
+      objectUrls.forEach((u) => URL.revokeObjectURL(u)); objectUrls = [];
+      const list = $("list"); list.textContent = "";
+      $("empty").classList.toggle("hidden", items.length > 0);
+      for (const t of items) {
+        const card = el("article", "card");
+        card.appendChild(el("h2", null, `${t.name}${t.role ? ", " + t.role : ""}`)).style.cssText = "font-size:17px;margin:0";
+        const meta = el("div", "meta");
+        [t.type === "video" ? "Video" : "Written", t.productLabel, LANG[t.language] || t.language, t.location || "", t.createdAt ? new Date(t.createdAt).toLocaleString() : ""]
+          .filter(Boolean).forEach((m) => meta.appendChild(el("span", null, m)));
+        card.appendChild(meta);
+        if (t.text) { const q = el("div", "quote" + (t.language === "en" ? "" : " geez"), t.text); q.lang = t.language; card.appendChild(q); }
+        const media = el("div", "media"); card.appendChild(media);
+        preview(media, t.media && t.media.photo, "photo");
+        preview(media, t.media && t.media.video, "video");
+        if (t.expectedMedia && t.expectedMedia.video && !(t.media && t.media.video)) media.appendChild(el("span", "muted", "Video not uploaded yet."));
+        if (t.expectedMedia && t.expectedMedia.photo && !(t.media && t.media.photo)) media.appendChild(el("span", "muted", "Photo not uploaded yet."));
+        const perm = el("div", "perm");
+        perm.append(pill("Website", t.consent.website), pill("Social media", t.consent.social), pill("Show name", t.consent.showName),
+          pill("Show photo", t.consent.showPhoto), pill("Show video", t.consent.showVideo));
+        card.appendChild(perm);
+        card.appendChild(el("div", "contact", `Private contact: ${t.contact.email || "—"}${t.contact.phone ? " · " + t.contact.phone : ""}`));
+
+        const place = el("div", "place");
+        place.appendChild(el("strong", null, "Show on:"));
+        const chosen = (t.placements && t.placements.length ? t.placements : t.defaultPlacements);
+        for (const [k, label] of Object.entries(PAGES)) {
+          const l = el("label"); const c = el("input"); c.type = "checkbox"; c.value = k; c.checked = chosen.includes(k);
+          l.append(c, document.createTextNode(label)); place.appendChild(l);
+        }
+        card.appendChild(place);
+
+        const actions = el("div", "actions"); const msg = el("div", "msg");
+        const act = async (action, confirmText) => {
+          if (confirmText && !confirm(confirmText)) return;
+          const placements = [...place.querySelectorAll("input:checked")].map((c) => c.value);
+          actions.querySelectorAll("button").forEach((b) => b.disabled = true);
+          msg.className = "msg"; msg.textContent = "Working…";
+          try { const r = (await reviewFn({ id: t.id, action, placements })).data; msg.className = "msg ok"; msg.textContent = "Done: " + r.status; setTimeout(load, 900); }
+          catch (e) { msg.className = "msg err"; msg.textContent = e.message || "Failed."; actions.querySelectorAll("button").forEach((b) => b.disabled = false); }
+        };
+        const btn = (label, cls, fn) => { const b = el("button", cls, label); b.onclick = fn; actions.appendChild(b); return b; };
+        const approve = btn(t.status === "approved" ? "Update pages" : "Approve and publish", "primary", () => act("approve"));
+        if (!t.consent.website) { approve.disabled = true; approve.title = "No website permission"; }
+        if (t.status === "approved") btn("Unpublish", "", () => act("unpublish"));
+        if (t.status === "pending") btn("Reject", "", () => act("reject"));
+        btn("Delete everything", "danger", () => act("delete", "Delete this testimonial, its files and the contact details for good?"));
+        card.append(actions, msg);
+        if (!t.consent.website) card.appendChild(el("div", "msg muted", "No website permission: this one can only be used on social media, if allowed."));
+        list.appendChild(card);
+      }
+    }
+
+    async function load() {
+      try {
+        const res = (await listFn({ status })).data;
+        show("authorized"); render(res.items || []);
+      } catch (e) {
+        if (e.code === "functions/permission-denied" || e.code === "functions/unauthenticated") show("denied"); else show("error");
+      }
+    }
+
+    document.querySelectorAll(".tabs button").forEach((b) => b.onclick = () => {
+      status = b.dataset.status;
+      document.querySelectorAll(".tabs button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+      load();
+    });
+    $("retry").onclick = load;
+    $("signin").onclick = () => signInWithPopup(auth, new GoogleAuthProvider()).catch(() => show("signedout"));
+    $("signout").onclick = () => { render([]); signOut(auth); };
+    onAuthStateChanged(auth, async (user) => {
+      if (!user) { $("who").textContent = ""; $("signout").classList.add("hidden"); render([]); show("signedout"); return; }
+      $("who").textContent = "Signed in as " + (user.displayName || user.email || "");
+      $("signout").classList.remove("hidden");
+      try { await user.getIdToken(true); } catch (e) {}
+      await load();
+    });
+  </script>
+</body>
+</html>

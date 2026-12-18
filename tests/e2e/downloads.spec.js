@@ -212,7 +212,7 @@ test("privacy policy discloses the Mailchimp downloads sign-up accurately", asyn
   const section = page.locator("#downloads-signup");
   await expect(section).toHaveText("Downloads news sign-up on the website");
   const body = await page.locator("body").innerText();
-  expect(body).toMatch(/GeezWord handles personal information in four places/);
+  expect(body).toMatch(/GeezWord handles personal information in five places/); // fifth: testimonials (2026-12-17)
   expect(body).toMatch(/Downloads news sign-up at geezword\.com\/downloads: an email address,\s+kept by Mailchimp/);
   expect(body).toMatch(/sends only the\s+email address you enter to Mailchimp/);
   expect(body).toMatch(/separate from Community registration: it is kept by Mailchimp, not in the\s+Firebase database or with Resend/);

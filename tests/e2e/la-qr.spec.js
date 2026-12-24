@@ -7,7 +7,7 @@ const { test, expect } = require("@playwright/test");
 const path = require("path");
 const fs = require("fs");
 const { start } = require("./static-server");
-const { VERCEL_HOST_REDIRECT, UNSUBSCRIBE_REWRITE } = require("./approved-changes");
+const { VERCEL_HOST_REDIRECT, UNSUBSCRIBE_REWRITE, isTestimonialRead } = require("./approved-changes");
 
 const REPO_ROOT = path.resolve(__dirname, "..", "..");
 const SITE_PORT = 5284;
@@ -29,7 +29,11 @@ test.afterAll(async () => { await new Promise((r) => server.close(r)); });
 
 const prodRequests = [];
 test.beforeEach(async ({ context }) => {
-  await context.route(PROD_BLOCK, (route) => { prodRequests.push(route.request().url()); return route.abort(); });
+  await context.route(PROD_BLOCK, (route) => {
+    // The public read of approved testimonials is answered locally and is not a data send.
+    if (isTestimonialRead(route.request())) return route.fulfill({ json: [] });
+    prodRequests.push(route.request().url()); return route.abort();
+  });
 });
 
 function redirectsConfig() {

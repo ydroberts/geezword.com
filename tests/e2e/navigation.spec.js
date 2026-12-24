@@ -8,7 +8,7 @@ const fs = require("fs");
 const path = require("path");
 const { execFileSync } = require("child_process");
 const { start } = require("./static-server");
-const { withoutApproved, withoutFollow, WORDING } = require("./approved-changes");
+const { withoutApproved, withoutFollow, withoutTestimonials, WORDING } = require("./approved-changes");
 
 const REPO_ROOT = path.resolve(__dirname, "..", "..");
 const SITE_PORT = 5285;
@@ -81,15 +81,17 @@ for (const name of PAGES) {
 }
 
 test("existing pages changed only in the header menu, search tags, author credit and footer Follow us", async () => {
-  const CONTENT_CHANGED = new Set(["index", "apps"]); // homepage discovery + All Apps keyboard wording (la-release.spec.js)
+  // homepage discovery + All Apps keyboard wording (la-release.spec.js); privacy policy testimonials
+  // section (testimonials.spec.js and downloads.spec.js check its wording)
+  const CONTENT_CHANGED = new Set(["index", "apps", "privacy"]);
   for (const name of EXISTING) {
     if (CONTENT_CHANGED.has(name)) {
-      expect(withoutFollow(read(name + ".html").match(FOOTER)[0]), name + ".html footer").toBe(withoutFollow(onMaster(name + ".html").match(FOOTER)[0]));
+      expect(withoutTestimonials(withoutFollow(read(name + ".html").match(FOOTER)[0])), name + ".html footer").toBe(withoutTestimonials(withoutFollow(onMaster(name + ".html").match(FOOTER)[0])));
       continue;
     }
     const file = `${name}.html`;
     const now = read(file), before = onMaster(file);
-    expect(withoutFollow(now.match(FOOTER)[0]), `${file} footer`).toBe(withoutFollow(before.match(FOOTER)[0]));
+    expect(withoutTestimonials(withoutFollow(now.match(FOOTER)[0])), `${file} footer`).toBe(withoutTestimonials(withoutFollow(before.match(FOOTER)[0])));
     for (const [wording] of WORDING[file] || []) expect(now, `${file} approved wording`).toContain(wording);
     const rest = (html) => withoutApproved(file, html).replace(NAV_UL, "<NAV/>");
     expect(rest(now), `${file} outside the menu`).toBe(rest(before));

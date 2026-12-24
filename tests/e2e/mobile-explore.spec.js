@@ -10,6 +10,7 @@ const { test, expect } = require("@playwright/test");
 const path = require("path");
 const { execFileSync } = require("child_process");
 const { start } = require("./static-server");
+const { isTestimonialRead } = require("./approved-changes");
 
 const REPO_ROOT = path.resolve(__dirname, "..", "..");
 const SITE_PORT = 5287;
@@ -31,6 +32,8 @@ test.afterAll(async () => { await new Promise((r) => server.close(r)); });
 const prodRequests = [];
 test.beforeEach(async ({ context }) => {
   await context.route(PROD_BLOCK, (route) => {
+    // The public read of approved testimonials is answered locally and is not a data send.
+    if (isTestimonialRead(route.request())) return route.fulfill({ json: [] });
     if (/firestore|list-manage|mailchimp/.test(route.request().url())) prodRequests.push(route.request().url());
     return route.abort();
   });

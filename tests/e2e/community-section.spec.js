@@ -8,7 +8,7 @@ const path = require("path");
 const fs = require("fs");
 const { execFileSync } = require("child_process");
 const { start } = require("./static-server");
-const { withoutSearchTags, withoutFollow, withoutLanguageNote } = require("./approved-changes");
+const { withoutSearchTags, withoutFollow, withoutLanguageNote, withoutTestimonialsBackend, withoutTestimonials } = require("./approved-changes");
 
 const REPO_ROOT = path.resolve(__dirname, "..", "..");
 const SITE_PORT = 5289;
@@ -33,14 +33,20 @@ function contrast(fg, bg) {
 }
 
 test("registration form, campaign script and backend are byte-identical to master", () => {
-  const files = ["start.css", "journey.js", "firestore.rules", "firebase.json", "functions/package.json"];
+  const files = ["start.css", "journey.js", "functions/package.json"];
   const diff = execFileSync("git", ["diff", "--stat", "origin/master", "--", ...files], { cwd: REPO_ROOT, encoding: "utf8" });
   expect(diff).toBe("");
+  // firestore.rules and firebase.json: identical apart from the approved testimonials additions.
+  for (const f of ["firestore.rules", "firebase.json"]) {
+    const strip = withoutTestimonialsBackend[f];
+    const before = execFileSync("git", ["show", `origin/master:${f}`], { cwd: REPO_ROOT, encoding: "utf8" });
+    expect(strip(fs.readFileSync(path.join(REPO_ROOT, f), "utf8")), f).toBe(strip(before));
+  }
   // start.html: the same apart from the search and link-preview tags in <head>
   // the footer "Follow us" block and the English-only email wording.
   const now = fs.readFileSync(path.join(REPO_ROOT, "start.html"), "utf8").replace(/\r/g, "");
   const before = execFileSync("git", ["show", "origin/master:start.html"], { cwd: REPO_ROOT, encoding: "utf8" }).replace(/\r/g, "");
-  const rest = (html) => withoutLanguageNote(withoutFollow(withoutSearchTags(html)));
+  const rest = (html) => withoutTestimonials(withoutLanguageNote(withoutFollow(withoutSearchTags(html))));
   expect(rest(now)).toBe(rest(before));
 });
 

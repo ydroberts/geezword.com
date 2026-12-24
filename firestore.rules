@@ -114,6 +114,17 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Approved testimonials, as the website shows them. Written only by the
+    // adminReviewTestimonial Cloud Function, and containing only what each
+    // person gave permission to show. Anyone may read; nobody may write.
+    // (Submissions, contact details, upload passes and rate limits live in
+    // testimonials, testimonialContacts, testimonialUploadTickets and
+    // testimonialRateLimits: no client access, covered by the default deny.)
+    match /publicTestimonials/{id} {
+      allow get, list: if true;
+      allow write: if false;
+    }
+
     // Default deny for any other collection. Tighten/relax later as needed.
     match /{document=**} {
       allow read, write: if false;

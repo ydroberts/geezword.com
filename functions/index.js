@@ -838,3 +838,106 @@ function row(label, value) {
     <td style="padding:14px 28px 14px 0;border-bottom:1px solid #f3eddc;">${value}</td>
   </tr>`;
 }
+
+/**
+ * Testimonials (see testimonials.js). Submissions arrive through these
+ * functions only: the website never writes to the database or to storage
+ * directly, apart from a photo or video sent with a one-hour upload pass.
+ *
+ * submitTestimonial          public; checks the form, limits repeat submissions
+ * completeTestimonialUpload  public; checks an uploaded file and links it
+ * adminListTestimonials      admin only; the review queue, with contact details
+ * adminReviewTestimonial     admin only; approve, reject, unpublish or delete
+ */
+const testimonials = require("./testimonials");
+
+function asHttpsError(err, op) {
+  if (err instanceof HttpsError) return err;
+  if (err instanceof testimonials.InputError) {
+    // Spam is refused with a generic message, so bots learn nothing.
+    if (err.code === "spam") return new HttpsError("invalid-argument", "We couldn't accept this submission.");
+    return new HttpsError(err.code, err.message);
+  }
+  logger.error(`${op} failed`, { code: err.code || "internal", message: err.message });
+  return new HttpsError("internal", "Something went wrong. Please try again.");
+}
+
+function requireAdmin(request) {
+  if (!request.auth) throw new HttpsError("unauthenticated", "Authentication required.");
+  if (request.auth.token.admin !== true) throw new HttpsError("permission-denied", "Access denied.");
+  return crypto.createHash("sha256").update(request.auth.uid).digest("hex").slice(0, 16);
+}
+
+const TESTIMONIAL_OPTS = { region: "us-central1", memory: "256MiB", timeoutSeconds: 60, enforceAppCheck: false };
+
+exports.submitTestimonial = onCall({ ...TESTIMONIAL_OPTS, secrets: [RESEND_API_KEY] }, async (request) => {
+  const raw = request.rawRequest || {};
+  const ip = (raw.headers && String(raw.headers["x-forwarded-for"] || "").split(",")[0].trim()) || raw.ip || "";
+  let out;
+  try {
+    out = await testimonials.submitTestimonial(admin.firestore(), request.data, { ip });
+  } catch (err) {
+    throw asHttpsError(err, "submitTestimonial");
+  }
+  // Tell the owner there is something to review. No contact details in the email.
+  try {
+    const r = out.record;
+    const resend = new Resend(RESEND_API_KEY.value());
+    await resend.emails.send({
+      from: FROM_EMAIL,
+      to: NOTIFY_TO,
+      subject: `New ${r.type} testimonial to review: ${testimonials.PRODUCTS[r.product].label}`,
+      text:
+        `A new testimonial is waiting for your review.\n\n` +
+        `Type:     ${r.type}\nProduct:  ${testimonials.PRODUCTS[r.product].label}\nLanguage: ${r.language}\n` +
+        `Website permission: ${r.consent.website ? "yes" : "no"}  Social media: ${r.consent.social ? "yes" : "no"}\n\n` +
+        `${(r.text || "(video testimonial)").slice(0, 400)}\n\n` +
+        `Review it at https://www.geezword.com/admin/testimonials\n` +
+        `Nothing is published until you approve it.\n`,
+    });
+  } catch (err) {
+    logger.warn("testimonial notification failed", { message: err.message });
+  }
+  return { id: out.id, uploads: out.uploads };
+});
+
+exports.completeTestimonialUpload = onCall(TESTIMONIAL_OPTS, async (request) => {
+  const path = String((request.data || {}).path || "");
+  const m = path.match(/^testimonial-uploads\/([a-f0-9]{48})\/(photo|video)$/);
+  if (!m) throw new HttpsError("invalid-argument", "Bad upload reference.");
+  try {
+    const result = await testimonials.attachUpload(admin.firestore(), admin.storage().bucket(), m[1]);
+    if (result === "rejected") throw new HttpsError("invalid-argument", "That file could not be accepted.");
+    if (result === "missing") throw new HttpsError("not-found", "The upload did not arrive. Please try again.");
+    return { ok: true };
+  } catch (err) {
+    throw asHttpsError(err, "completeTestimonialUpload");
+  }
+});
+
+exports.adminListTestimonials = onCall(TESTIMONIAL_OPTS, async (request) => {
+  const adminHash = requireAdmin(request);
+  try {
+    const out = await testimonials.listTestimonials(admin.firestore(), admin.storage().bucket(), request.data || {});
+    logger.info("adminListTestimonials", { adminHash, status: out.status, count: out.items.length });
+    return out;
+  } catch (err) {
+    throw asHttpsError(err, "adminListTestimonials");
+  }
+});
+
+exports.adminReviewTestimonial = onCall(TESTIMONIAL_OPTS, async (request) => {
+  const adminHash = requireAdmin(request);
+  try {
+    const status = await testimonials.reviewTestimonial(admin.firestore(), admin.storage().bucket(), request.data || {}, { adminHash });
+    logger.info("adminReviewTestimonial", { adminHash, action: (request.data || {}).action, status });
+    return { status };
+  } catch (err) {
+    throw asHttpsError(err, "adminReviewTestimonial");
+  }
+});
+
+exports.cleanupTestimonials = onSchedule({ schedule: "every 60 minutes", region: "us-central1", memory: "256MiB", timeoutSeconds: 120 }, async () => {
+  const removed = await testimonials.cleanupTestimonials(admin.firestore(), admin.storage().bucket());
+  logger.info("cleanupTestimonials", { removed });
+});

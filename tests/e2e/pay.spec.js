@@ -14,7 +14,7 @@ const SHOTS = process.env.E2E_SCREENSHOT_DIR || "";
 
 const DIGITS = "7138744653";
 const SHOWN = "713-874-4653";
-const RECIPIENT = "geezword";
+const RECIPIENT = "YEMANE RUSSOM"; // name Zelle shows for the enrolled number (verified by a test payment, Dec 2026)
 const BOOKS = [["Tigrinya for Beginners", "$35"], ["Tigrinya Letter Tracing", "$30"], ["Both books one copy of each", "$65"]];
 const BOOKS_TI = ["ትግርኛ ንጀመርቲ", "ኣጸሓሕፋ ፊደላት ትግርኛ", "ክልቲኦም መጻሕፍቲ ካብ ነፍሲ ወከፍ ሓደ"];
 const STEPS = [
@@ -22,7 +22,7 @@ const STEPS = [
   ["Open Zelle in your bank app.", "ኣብ ናይ ባንክኹም ኣፕ Zelle ክፈቱ።"],
   ["Send to the number above.", "ናብቲ ኣብ ላዕሊ ዘሎ ቁጽሪ ስደዱ።"],
   ["Enter the total amount.", "ጠቕላላ መጠን ገንዘብ ኣእትዉ።"],
-  ["Check that the name reads geezword.", "እቲ ስም geezword ምዃኑ ኣረጋግጹ።"],
+  ["Check that the name reads YEMANE RUSSOM.", "እቲ ስም YEMANE RUSSOM ምዃኑ ኣረጋግጹ።"],
   ["In the memo, write your full name.", "ኣብ memo ምሉእ ስምኩም ጽሓፉ።"],
   ["Buying in person? Show the seller your Zelle confirmation.", "ብኣካል ትገዝኡ እንተ ዄንኩም፡ ናይ Zelle መረጋገጺኹም ንሸያጢ ኣርእዩ።"],
 ];
@@ -96,6 +96,9 @@ test("shows the verified Zelle details, books, prices, steps and notice in Engli
   expect(await page.locator(".pay-notice").innerText()).toBe(NOTICE_EN);
   expect(await page.locator(".pay-safety").innerText()).toBe(SAFETY_EN);
   expect(await page.locator(".pay-thanks").innerText()).toBe("Thank you for supporting our language!");
+  // The old recipient "geezword" is gone; Geezword branding stays.
+  expect(await page.locator("main").innerText()).not.toMatch(/\bgeezword\b/);
+  expect(await page.locator("h1").innerText()).toContain("Geezword");
 });
 
 test("every English text has a Tigrinya twin, and Tigrinya mode shows only Tigrinya", async ({ page }) => {
@@ -118,8 +121,8 @@ test("every English text has a Tigrinya twin, and Tigrinya mode shows only Tigri
   await expect(page.locator("#zelle-number")).toHaveText(SHOWN);
   await expect(page.locator("#zelle-recipient")).toHaveText(RECIPIENT);
   expect(await page.locator(".pay-price").allTextContents()).toEqual(["$35", "$30", "$65"]);
-  // No English sentences visible (Zelle, memo, login and geezword are kept as written in the app).
-  const leftover = (await page.locator("main").innerText()).replace(/Zelle|memo|login|geezword|\$\d+|[\d-]+/g, "");
+  // No English sentences visible (Zelle, memo, login and the recipient name are kept as written in the app).
+  const leftover = (await page.locator("main").innerText()).replace(/Zelle|memo|login|YEMANE RUSSOM|\$\d+|[\d-]+/g, "");
   expect(leftover).not.toMatch(/[A-Za-z]{3,}/);
   // Ge'ez text: 18px or more, no letter-spacing, Ge'ez-capable font.
   const ti = await page.locator('main .t-ti, .pay-lang-btn[lang="ti"]').evaluateAll((els) => els.map((e) => [parseFloat(getComputedStyle(e).fontSize), getComputedStyle(e).letterSpacing, getComputedStyle(e).fontFamily]));
